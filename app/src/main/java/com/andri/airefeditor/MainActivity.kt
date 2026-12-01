@@ -2,6 +2,8 @@ package com.andri.airefeditor
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -62,6 +64,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class AndroidBridge {
+        @JavascriptInterface
+        fun copyText(text: String) {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("AI Ref Editor prompt", text))
+            runOnUiThread { Toast.makeText(this@MainActivity, "Prompt disalin", Toast.LENGTH_SHORT).show() }
+        }
+
+        @JavascriptInterface
+        fun openFlow() {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://flow.google.com/"))
+                startActivity(intent)
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Tidak bisa membuka Google Flow: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+
         @JavascriptInterface
         fun generate(apiKey: String, model: String, payload: String) {
             Thread {
