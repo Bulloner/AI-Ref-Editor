@@ -42,7 +42,7 @@ small{color:#888}
 <label>Gemini API key</label>
 <input id="key" type="password" placeholder="Masukkan API key Gemini">
 <label style="margin-top:12px">Model</label>
-<input id="model" value="gemini-3.1-flash-image" placeholder="Nama model image generation">
+<select id="model"><option value="gemini-3.1-flash-image">Gemini 3.1 Flash Image</option><option value="gemini-3.1-flash-lite-image">Gemini 3.1 Flash Lite Image</option><option value="gemini-3-pro-image">Gemini 3 Pro Image</option></select>
 <small>API key tidak ditanam di source code.</small>
 </div>
 <div class="row"><button onclick="generate()">GENERATE</button><button class="secondary" onclick="openFlow()">BUKA GOOGLE FLOW</button></div>
@@ -61,9 +61,9 @@ function makePrompt(){const labels={clothing:'pakaian/baju',shoes:'sepatu',bag:'
 function copyPrompt(){navigator.clipboard?.writeText(makePrompt());setStatus('Prompt disalin.');}
 function setStatus(s){document.getElementById('status').textContent=s;}
 function openFlow(){window.open('https://labs.google/fx/tools/flow','_blank');}
-async function generate(){if(!mainData){setStatus('Pilih foto utama dulu.');return}const key=document.getElementById('key').value.trim();if(!key){setStatus('Masukkan Gemini API key.');return}setStatus('Sedang membuat edit...');const parts=[{inline_data:{mime_type:mainData.mime,data:mainData.data}}];for(const r of refs)parts.push({inline_data:{mime_type:r.mime,data:r.data}});parts.push({text:makePrompt()});const payload={contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{imageSize:'1K'}}};AndroidAI.generate(key,document.getElementById('model').value,JSON.stringify(payload));}
+async function generate(){if(!mainData){setStatus('Pilih foto utama dulu.');return}if(!refs.length){setStatus('Pilih minimal 1 foto referensi dulu.');return}if(!window.AndroidAI){setStatus('Bridge AndroidAI tidak aktif. Tutup aplikasi lalu buka lagi.');return}const key=document.getElementById('key').value.trim();if(!key){setStatus('Masukkan Gemini API key.');return}setStatus('Sedang membuat edit...');const parts=[{text:makePrompt()},{inline_data:{mime_type:mainData.mime,data:mainData.data}}];for(const r of refs)parts.push({inline_data:{mime_type:r.mime,data:r.data}});const payload={contents:[{role:'user',parts}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{imageSize:'1K'}}};AndroidAI.generate(key,document.getElementById('model').value,JSON.stringify(payload));}
 window.onAiResult=function(data,mime){document.getElementById('result').src='data:'+mime+';base64,'+data;document.getElementById('result').style.display='block';document.getElementById('result').dataset.base64=data;setStatus('Selesai.');};
-window.onAiError=function(msg){setStatus('Gagal: '+msg);};
+window.onAiError=function(msg){setStatus('Gagal:\n'+msg);};
 function saveResult(){const b=document.getElementById('result').dataset.base64;if(!b){setStatus('Belum ada hasil.');return}AndroidAI.saveImage(b);}
 </script>
 </body>
