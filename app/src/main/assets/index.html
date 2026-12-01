@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI Ref Editor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f1014;color:#fff;font-family:Arial,sans-serif}main{max-width:720px;margin:auto;padding:18px}
+h1{font-size:24px;margin:4px 0 6px}.sub{color:#aaa;font-size:13px;margin-bottom:18px}
+.card{background:#181a21;border:1px solid #2a2d37;border-radius:16px;padding:14px;margin:12px 0}
+label{display:block;font-size:13px;color:#bfc2cc;margin-bottom:7px}.row{display:flex;gap:10px}.row>*{flex:1}
+button,select,input,textarea{width:100%;border:0;border-radius:12px;padding:12px;background:#252832;color:#fff;font-size:14px}
+button{background:#6c4cff;font-weight:700}.secondary{background:#2b2e38}
+input[type=file]{padding:9px}.thumbs{display:flex;gap:8px;overflow:auto;margin-top:10px}.thumb{width:72px;height:72px;object-fit:cover;border-radius:10px;border:2px solid #333}
+#result{width:100%;border-radius:14px;margin-top:10px;display:none}.status{font-size:12px;color:#aaa;margin-top:10px;white-space:pre-wrap}
+small{color:#888}
+</style>
+</head>
+<body>
+<main>
+<h1>AI Ref Editor</h1>
+<div class="sub">Ganti bagian tertentu dari foto utama menggunakan foto referensi.</div>
+<div class="card">
+<label>1. Foto utama</label>
+<input id="main" type="file" accept="image/*"><div id="mainThumb"></div>
+</div>
+<div class="card">
+<label>2. Foto referensi — bisa lebih dari satu</label>
+<input id="refs" type="file" accept="image/*" multiple><div id="refThumbs" class="thumbs"></div>
+</div>
+<div class="card">
+<label>3. Yang mau diubah</label>
+<select id="mode">
+<option value="clothing">Baju / pakaian</option><option value="shoes">Sepatu</option><option value="bag">Tas / aksesori</option><option value="hair">Rambut</option><option value="armor">Armor / kostum</option><option value="product">Desain produk</option><option value="material">Warna / material</option><option value="object">Benda / objek</option><option value="custom">Custom</option>
+</select>
+</div>
+<div class="card">
+<label>Instruksi tambahan</label>
+<textarea id="prompt" rows="4" placeholder="Contoh: pertahankan wajah, rambut, pose, tubuh, pencahayaan, dan latar belakang. Ubah hanya bajunya."></textarea>
+</div>
+<div class="card">
+<label>Gemini API key</label>
+<input id="key" type="password" placeholder="Masukkan API key Gemini">
+<label style="margin-top:12px">Model</label>
+<input id="model" value="gemini-3.1-flash-image" placeholder="Nama model image generation">
+<small>API key tidak ditanam di source code.</small>
+</div>
+<div class="row"><button onclick="generate()">GENERATE</button><button class="secondary" onclick="openFlow()">BUKA GOOGLE FLOW</button></div>
+<div id="status" class="status"></div>
+<div class="card">
+<label>Hasil</label><img id="result">
+<div class="row" style="margin-top:10px"><button class="secondary" onclick="saveResult()">SIMPAN KE GALERI</button><button class="secondary" onclick="copyPrompt()">COPY PROMPT</button></div>
+</div>
+</main>
+<script>
+let mainData=null,refs=[];
+function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({data:r.result.split(',')[1],mime:file.type||'image/jpeg'});r.onerror=reject;r.readAsDataURL(file);});}
+document.getElementById('main').onchange=async e=>{if(e.target.files[0]){mainData=await readFile(e.target.files[0]);document.getElementById('mainThumb').innerHTML='<img class="thumb" src="data:'+mainData.mime+';base64,'+mainData.data+'">';}};
+document.getElementById('refs').onchange=async e=>{refs=[];for(const f of e.target.files)refs.push(await readFile(f));document.getElementById('refThumbs').innerHTML=refs.map(x=>'<img class="thumb" src="data:'+x.mime+';base64,'+x.data+'">').join('');};
+function makePrompt(){const labels={clothing:'pakaian/baju',shoes:'sepatu',bag:'tas atau aksesori',hair:'rambut',armor:'armor atau kostum',product:'desain produk',material:'warna atau material',object:'objek/benda',custom:'bagian yang dijelaskan pengguna'};let p='Edit FOTO UTAMA menggunakan FOTO REFERENSI. Ubah HANYA '+labels[document.getElementById('mode').value]+'. Gunakan referensi sebagai sumber bentuk, desain, warna, material, tekstur dan detail yang relevan. Pertahankan identitas subjek utama, wajah, rambut yang tidak diminta diubah, bentuk tubuh, pose, proporsi, tangan, ekspresi, sudut kamera, komposisi, pencahayaan, bayangan, latar belakang dan kualitas foto. Jangan mengganti seluruh gambar. Jangan membuat subjek baru. Hasil harus fotorealistik dan menyatu alami.';const extra=document.getElementById('prompt').value.trim();if(extra)p+=' '+extra;return p;}
+function copyPrompt(){navigator.clipboard?.writeText(makePrompt());setStatus('Prompt disalin.');}
+function setStatus(s){document.getElementById('status').textContent=s;}
+function openFlow(){window.open('https://labs.google/fx/tools/flow','_blank');}
+async function generate(){if(!mainData){setStatus('Pilih foto utama dulu.');return}const key=document.getElementById('key').value.trim();if(!key){setStatus('Masukkan Gemini API key.');return}setStatus('Sedang membuat edit...');const parts=[{inline_data:{mime_type:mainData.mime,data:mainData.data}}];for(const r of refs)parts.push({inline_data:{mime_type:r.mime,data:r.data}});parts.push({text:makePrompt()});const payload={contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{imageSize:'1K'}}};AndroidAI.generate(key,document.getElementById('model').value,JSON.stringify(payload));}
+window.onAiResult=function(data,mime){document.getElementById('result').src='data:'+mime+';base64,'+data;document.getElementById('result').style.display='block';document.getElementById('result').dataset.base64=data;setStatus('Selesai.');};
+window.onAiError=function(msg){setStatus('Gagal: '+msg);};
+function saveResult(){const b=document.getElementById('result').dataset.base64;if(!b){setStatus('Belum ada hasil.');return}AndroidAI.saveImage(b);}
+</script>
+</body>
+</html>
